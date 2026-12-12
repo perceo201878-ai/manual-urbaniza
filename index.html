@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Urbaniza · Manual animado</title>
+<style>
+:root{--p:#5a2bc9;--d:#3f1d8f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#efeef8;font-family:Poppins,Arial,sans-serif;overflow:hidden}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#efeef8}
+#hz{position:fixed;left:0;right:0;bottom:0;height:46px;z-index:4}
+#bar{position:fixed;left:0;right:0;bottom:0;height:56px;transform:translateY(100%);transition:transform .25s ease;background:var(--d);color:#fff;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:5}
+#bar button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:8px;height:36px;min-width:40px;padding:0 12px;font-size:15px;cursor:pointer}
+#bar button:hover{background:rgba(255,255,255,.28)}#bar button.on{background:#fff;color:var(--d)}
+#bar input[type=number]{width:62px;height:34px;border-radius:8px;border:0;text-align:center;font-size:15px}
+#bar input[type=range]{width:90px;accent-color:#fff}
+.sp{flex:1}#info{font-size:14px;white-space:nowrap}
+#bar.show{transform:none}
+#prog{position:fixed;left:0;bottom:0;height:3px;background:#b79bff;width:0;z-index:5;transition:width .3s}
+#start{position:fixed;inset:0;background:linear-gradient(135deg,#3f1d8f,#7a4bf0);color:#fff;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+#start h1{font-size:clamp(28px,5vw,54px);margin:0 0 8px}#start p{opacity:.85;margin:0 0 28px}
+#start button{font-size:20px;padding:14px 38px;border:0;border-radius:40px;background:#fff;color:var(--d);cursor:pointer;font-weight:600}
+@media(max-width:640px){#bar .opt{display:none}}
+</style></head><body>
+<div id="start"><h1>Manual de Urbaniza</h1><p>125 páginas animadas · con música</p><button id="go">▶ Presentar (automático)</button> <button id="manual" style="background:transparent;color:#fff;border:2px solid #fff;font-size:16px;margin-left:8px">Navegar manual</button></div>
+<iframe id="f" title="página"></iframe><div id="prog"></div>
+<div id="hz"></div>
+<div id="bar">
+ <button id="prev" title="Anterior (←)">◀</button>
+ <button id="next" title="Siguiente (→)">▶</button>
+ <input id="num" type="number" min="1" max="125" value="1" title="Ir a la página">
+ <span id="info">/ 125</span>
+ <button id="auto" title="Avance automático (Espacio)">⏵ Auto</button>
+ <select id="secs" class="opt" title="Ritmo del avance automático"><option value="ex" selected>⏱ 10 min</option><option value="an">Animación + 2 s</option><option value="10">10 s fijos</option><option value="20">20 s fijos</option><option value="30">30 s fijos</option><option value="60">60 s fijos</option></select>
+ <span id="clk" class="opt" title="Tiempo transcurrido">⏱ 00:00</span>
+ <span class="sp"></span>
+ <button id="mute" title="Música (M)">🔊</button>
+ <input id="vol" class="opt" type="range" min="0" max="1" step="0.05" value="0.5" title="Volumen">
+ <button id="trk" class="opt" title="Cambiar música">🎶 Energética</button>
+ <button id="own" class="opt" title="Usar tu propia música">🎵 Mi música</button>
+ <input id="file" type="file" accept="audio/*" hidden>
+ <button id="fs" class="opt" title="Pantalla completa">⛶</button>
+</div>
+<audio id="au" src="music.mp3" loop preload="auto"></audio>
+<script>
+const N=125,$=id=>document.getElementById(id),f=$('f'),au=$('au');
+let cur=1,timer=null,auto=false;const DUR=[0, 2.4, 3.3, 3.5, 3, 3, 3.6, 3.7, 3.7, 3.7, 3.4, 3.5, 3.4, 5.4, 7.6, 6.8, 6.2, 23.05, 6, 3.7, 6.0, 6.2, 6.2, 6.2, 6.2, 4, 3.8, 4.3, 3.2, 4.2, 3.8, 4.6, 4, 3.9, 3.1, 4.1, 4, 3.8, 3.5, 3.5, 3.5, 2.9, 3.7, 2.9, 3.7, 5.6, 5.6, 4.6, 6.6, 6.6, 4.8, 4.2, 4.2, 3.6, 3.8, 3.3, 2.9, 3, 3.5, 3.7, 3.7, 3.1, 3.5, 3.6, 3.5, 3.5, 3.2, 3.5, 3.7, 3.6, 3.6, 3.6, 3.2, 3.7, 3.8, 3.2, 3.6, 2.4, 3.2, 3.6, 3.6, 3.6, 3.7, 2.6, 3.2, 3.5, 3.6, 3.5, 3.6, 3.6, 3.5, 3.6, 3.5, 3.5, 3.6, 3.6, 3.5, 3.5, 3.6, 3.6, 3.6, 3.7, 3.5, 3.7, 3.6, 3.5, 3.7, 3.5, 3.8, 3.5, 3.5, 3.5, 3.5, 3.6, 3.5, 3.6, 3.5, 3.5, 3.6, 3.6, 2.4, 3.5, 3.6, 3.5, 3.5, 3.2];const HQ=0.40,HK=0.80;
+const SECS=()=>{const v=$('secs').value,k=cur>=13&&cur<=71;if(v==='ex')return DUR[cur]+(k?HK:HQ);if(v==='an')return DUR[cur]+2;return +v};
+let elapsed=0;setInterval(()=>{if(auto){elapsed+=.25;const m=Math.floor(elapsed/60),s=Math.floor(elapsed%60);$('clk').textContent='⏱ '+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}},250);au.volume=.5;
+const pad=n=>String(n).padStart(3,'0');
+function go(n,keep){cur=Math.max(1,Math.min(N,n));f.src='urbaniza_pag'+pad(cur)+'_animada.html';$('num').value=cur;
+ $('prog').style.width=(cur/N*100)+'%';clearTimeout(timer);f.style.visibility='hidden';
+ location.hash=cur}
+function stopAuto(){auto=false;$('auto').classList.remove('on');$('auto').textContent='⏵ Auto';clearTimeout(timer)}
+function toggleAuto(){auto=!auto;$('auto').classList.toggle('on',auto);$('auto').textContent=auto?'⏸ Auto':'⏵ Auto';if(auto){clearTimeout(timer);timer=setTimeout(()=>cur<N?go(cur+1):stopAuto(),1500)}else clearTimeout(timer)}
+function toggleMute(){au.muted=!au.muted;$('mute').textContent=au.muted?'🔇':'🔊'}
+
+const bar=$('bar'),hz=$('hz');let hideT=null,pinned=false;
+const showBar=()=>{clearTimeout(hideT);bar.classList.add('show')};
+const hideBar=(ms=700)=>{clearTimeout(hideT);hideT=setTimeout(()=>{if(!pinned)bar.classList.remove('show')},ms)};
+hz.addEventListener('mouseenter',showBar);hz.addEventListener('touchstart',showBar,{passive:true});
+bar.addEventListener('mouseenter',showBar);bar.addEventListener('mouseleave',()=>hideBar());
+bar.addEventListener('touchstart',()=>{showBar();hideBar(4000)},{passive:true});
+addEventListener('mousemove',e=>{if(innerHeight-e.clientY<56)showBar()});
+const TR=[['music.mp3','🎶 Energética'],['music_suave.mp3','🎶 Suave']];let ti=0;
+$('trk').onclick=()=>{ti=(ti+1)%TR.length;au.src=TR[ti][0];au.play().catch(()=>{});$('trk').textContent=TR[ti][1]};
+
+function key(k){if(k==='b'||k==='B'){pinned=!pinned;pinned?showBar():hideBar(0);return}if(k==='ArrowRight'||k==='PageDown')go(cur+1);else if(k==='ArrowLeft'||k==='PageUp')go(cur-1);
+ else if(k===' ')toggleAuto();else if(k==='m'||k==='M')toggleMute();else if(k==='Home')go(1);else if(k==='End')go(N)}
+addEventListener('message',e=>{const d=e.data;if(!d||!d.urb)return;
+ if(d.key)return key(d.key);
+ f.style.visibility='visible';if(auto){clearTimeout(timer);timer=setTimeout(()=>cur<N?go(cur+1):stopAuto(),SECS()*1000)}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key===' ')e.preventDefault();key(e.key)});
+function begin(a){$('start').remove();au.play().catch(()=>{});const h=parseInt(location.hash.slice(1));if(a){auto=true;$('auto').classList.add('on');$('auto').textContent='⏸ Auto'}go(h>=1&&h<=N?h:1);showBar();hideBar(4000)}
+$('go').onclick=()=>begin(true);$('manual').onclick=()=>begin(false);
+f.addEventListener('load',()=>{f.style.visibility='visible'});
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);$('auto').onclick=toggleAuto;$('mute').onclick=toggleMute;
+$('num').onchange=e=>go(+e.target.value||1);$('vol').oninput=e=>{au.volume=+e.target.value;au.muted=false;$('mute').textContent='🔊'};
+$('own').onclick=()=>$('file').click();
+$('file').onchange=e=>{const x=e.target.files[0];if(!x)return;au.src=URL.createObjectURL(x);au.play()};
+$('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+</script></body></html>
